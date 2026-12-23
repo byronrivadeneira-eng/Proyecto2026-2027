@@ -27,12 +27,30 @@ input{width:100%;margin:.3rem 0 .6rem}
 :focus-visible{outline:3px solid var(--water);outline-offset:2px}
 .soft{color:var(--soft)}
 #msg{font-weight:700;min-height:1.5em}
+
+#guia button{display:block;width:100%;text-align:left;margin:.4rem 0}
+#guia section{margin-bottom:1rem}
+.ej{border-left:4px solid var(--water);padding-left:.8rem}
+.fb{font-weight:700}
+.tabs{display:flex;gap:.5rem}.tabs button{flex:1}
+.tabs button[aria-pressed=true]{background:var(--water);border-color:var(--water);color:var(--bg);font-weight:700}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
+<div class="tabs"><button id="t1">1. Leer la guía</button><button id="t2">2. Resolver problemas</button></div>
+<div id="guia">
+<h1>Ecuaciones e inecuaciones en el campo</h1>
+<p>Lea cada parte, piense y elija una respuesta. Si no acierta, lea la explicación e intente otra vez.</p>
+<div id="g"></div>
+<p id="gcount" role="status"></p>
+<p><button id="ir">Practicar con los 10 problemas</button></p>
+</div>
+<div id="prob" hidden>
 <h1>Matemática en tiempo de lluvias</h1>
 <p class="soft">Ecuaciones e inecuaciones. Problemas 1 a 5: primera jornada. Problemas 6 a 10: segunda jornada. Use su cuaderno.</p>
+
 <div class="gauge" aria-hidden="true"><i id="bar"></i></div>
 <div id="count"></div>
 <nav id="nav" aria-label="Problemas"></nav>
@@ -54,8 +72,37 @@ input{width:100%;margin:.3rem 0 .6rem}
 <p>1. Explique a un familiar cómo resolvió un problema.<br>2. Anote: ¿cuándo se usa una ecuación y cuándo una inecuación?<br>3. ¿Qué problema le resultó más difícil y por qué?</p>
 <p><strong>Adelanto del proyecto:</strong> piense en una parcela de su sector afectada por las lluvias. ¿Qué datos necesitaría para calcular las pérdidas y planificar la nueva siembra? Puede usar un ejemplo inventado.</p>
 </section>
+</div>
 </main>
 <script>
+(()=>{
+// [título, lectura, ejemplo, pregunta, [[opción, correcta, retroalimentación]]]
+const S=[
+["¿Qué es una ecuación?","Es una igualdad con un dato desconocido, llamado incógnita. Funciona como una balanza en equilibrio.","Un saco más 8 kg pesan 20 kg: x + 8 = 20.","¿Qué valor cumple x + 8 = 20?",[["28",0,"Sumó 8. Para despejar x se resta 8 en ambos lados."],["12",1,"Correcto: 12 + 8 = 20."],["160",0,"Multiplicó. La ecuación indica una suma."]]],
+["Cómo resolverla","Haga la misma operación en ambos lados hasta dejar sola la incógnita. Al final, compruebe.","2x + 4 = 18 → 2x = 14 → x = 7. Comprobación: 2 · 7 + 4 = 18.","Resuelva 3x + 5 = 26",[["x = 7",1,"Correcto: restó 5 y dividió para 3."],["x = 21",0,"Falta dividir 21 para 3."],["x = 31",0,"Se debe restar 5, no sumarlo."]]],
+["Del problema a la ecuación","Primero pregunte qué se desconoce y llámelo x. Luego escriba lo que ocurre con esa cantidad.","Tenía unas gallinas, vendió 6 y quedan 14: x − 6 = 14.","La lluvia dañó 20 plantas y quedan 75. ¿Qué ecuación corresponde?",[["x + 20 = 75",0,"Las plantas dañadas se restan del total."],["20x = 75",0,"No hay grupos repetidos, sino una pérdida."],["x − 20 = 75",1,"Correcto: total menos dañadas es igual a las que quedan."]]],
+["¿Qué es una inecuación?","Compara cantidades que pueden ser distintas. Usa < (menor), > (mayor), ≤ (menor o igual) y ≥ (mayor o igual). Puede tener muchas soluciones.","“Al menos 50 kg” se escribe x ≥ 50.","“La canoa lleva como máximo 10 sacos”",[["x ≥ 10",0,"Eso significa 10 o más."],["x ≤ 10",1,"Correcto: puede llevar 10 o menos."],["x < 10",0,"Así se excluye el 10, que sí está permitido."]]],
+["Cómo resolverla","Se despeja igual que una ecuación y se conserva el signo al sumar, restar, multiplicar o dividir para un número positivo.","4x + 2 > 22 → 4x > 20 → x > 5.","Resuelva 5x + 10 ≤ 60",[["x ≤ 10",1,"Correcto: 5x ≤ 50, entonces x ≤ 10."],["x ≤ 14",0,"El 10 se resta: 60 − 10 = 50."],["x ≥ 10",0,"Al dividir para 5, positivo, el signo no cambia."]]],
+["Cuidado con los negativos","Al multiplicar o dividir para un número negativo, el signo de la desigualdad se invierte.","−3x ≤ 12 → x ≥ −4.","Resuelva −2x < 8",[["x < −4",0,"Falta invertir el signo al dividir para −2."],["x > 4",0,"8 ÷ (−2) es −4, no 4."],["x > −4",1,"Correcto: dividió para −2 e invirtió el signo."]]]];
+const E=[[["¿Qué valor cumple x − 7 = 15?", [["8", 0, "Restó 7. Para despejar se suma 7."], ["22", 1, "Correcto: 22 − 7 = 15."], ["105", 0, "No se multiplica; la operación es una resta."]]], ["¿Cuál es una ecuación?", [["7 + 2 = 9", 0, "No tiene incógnita."], ["x + 5", 0, "No tiene signo igual."], ["x + 5 = 9", 1, "Correcto: es una igualdad con incógnita."]]]], [["Resuelva 4x − 6 = 30", [["x = 9", 1, "Correcto: 4x = 36."], ["x = 6", 0, "El 6 se suma: 30 + 6 = 36."], ["x = 36", 0, "Falta dividir para 4."]]], ["Resuelva x/5 + 2 = 10", [["x = 60", 0, "El 2 se resta: x/5 = 8."], ["x = 40", 1, "Correcto: x/5 = 8 y x = 40."], ["x = 8", 0, "Falta multiplicar por 5."]]]], [["Se reparten x sacos en 4 bodegas y quedan 12 en cada una.", [["4x = 12", 0, "El total se divide entre las bodegas."], ["x − 4 = 12", 0, "Repartir es dividir, no restar."], ["x/4 = 12", 1, "Correcto: total entre 4 es 12."]]], ["El doble de las matas, más 15, es 95.", [["2x + 15 = 95", 1, "Correcto: primero el doble y luego se suma."], ["2(x + 15) = 95", 0, "Así se duplica también el 15."], ["x + 15 = 95", 0, "Falta el doble: 2x."]]]], [["“Se deben recuperar al menos 8 cuadras”", [["x ≤ 8", 0, "Eso significa 8 o menos."], ["x ≥ 8", 1, "Correcto: 8 o más."], ["x > 8", 0, "Excluye el 8, que sí cumple."]]], ["¿Qué número es solución de x > 6?", [["9", 1, "Correcto: 9 es mayor que 6."], ["6", 0, "6 no es mayor que 6."], ["2", 0, "2 es menor que 6."]]]], [["Resuelva 3x − 4 > 11", [["x > 7/3", 0, "El 4 se suma: 3x > 15."], ["x < 5", 0, "Al dividir para 3 el signo se conserva."], ["x > 5", 1, "Correcto: 3x > 15."]]], ["Resuelva 2x + 7 < 19", [["x < 6", 1, "Correcto: 2x < 12."], ["x < 13", 0, "El 7 se resta: 19 − 7 = 12, y se divide para 2."], ["x > 6", 0, "El signo no se invierte."]]]], [["Resuelva −5x ≥ 20", [["x ≥ −4", 0, "Falta invertir el signo."], ["x ≤ −4", 1, "Correcto: dividió para −5 e invirtió."], ["x ≤ 4", 0, "20 ÷ (−5) es −4."]]], ["Resuelva 10 − x > 3", [["x > 7", 0, "De −x > −7 se invierte el signo."], ["x < −7", 0, "Al multiplicar por −1, −7 pasa a 7."], ["x < 7", 1, "Correcto: −x > −7, entonces x < 7."]]]]];
+const g=document.getElementById('g'),done=new Set();
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+S.forEach((s,n)=>{
+const box=document.createElement('section');
+box.append(el('h2',(n+1)+'. '+s[0]),el('p',s[1]),el('p',s[2],'ej'));
+[[s[3],s[4]],...E[n]].forEach((q,k)=>{
+const d=document.createElement('div'),fb=el('p','','fb');fb.setAttribute('role','status');
+d.append(el('p','Ejercicio '+(k+1)+': '+q[0]));
+q[1].forEach(o=>{const b=el('button',o[0]);b.onclick=()=>{
+d.querySelectorAll('button').forEach(x=>x.className='');
+b.className=o[1]?'ok':'no';
+fb.textContent=(o[1]?'✓ ':'Revise: ')+o[2];
+if(o[1]){done.add(n+'-'+k);document.getElementById('gcount').textContent=done.size+' de 18 ejercicios superados'}
+};d.append(b)});
+d.append(fb);box.append(d)});
+g.append(box)});
+})();
+(()=>{
 const P=[
 ["Por las lluvias, don José perdió la cuarta parte de sus matas de plátano y le quedan 180. ¿Cuántas matas tenía?",240,"Si tenía x matas, perdió x/4.","x − x/4 = 180 → 3x/4 = 180 → x = 240 matas."],
 ["Doña Rosa tiene $200. Paga $20 de transporte y cada quintal de semilla cuesta $35. ¿Cuál es el máximo de quintales completos que puede comprar?",5,"El gasto total no puede superar $200.","35x + 20 ≤ 200 → x ≤ 5,14… → máximo 5 quintales."],
@@ -87,6 +134,10 @@ $('hint').onclick=()=>$('help').textContent=P[i][2];
 $('sol').onclick=()=>$('help').textContent=P[i][3];
 $('next').onclick=()=>go((i+1)%10);
 go(0);
+})();
+function ver(n){document.getElementById('guia').hidden=n!=1;document.getElementById('prob').hidden=n!=2;
+[1,2].forEach(k=>document.getElementById('t'+k).setAttribute('aria-pressed',k==n));scrollTo(0,0)}
+document.getElementById('t1').onclick=()=>ver(1);document.getElementById('t2').onclick=document.getElementById('ir').onclick=()=>ver(2);ver(1);
 </script>
 </body>
 </html>
